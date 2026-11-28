@@ -1,0 +1,30 @@
+# Python environments and caches
+.venv/
+.venv-cuda/
+__pycache__/
+*.py[cod]
+*.tmp
+
+# Speech model weights
+models/
+
+# Downloaded audio
+audio/
+
+# Generated transcripts, chunks, and the BM25 index
+data/transcripts/
+data/chunks/
+data/bm25/
+
+# Machine-local app state
+data/episodes_meta.json
+data/settings.json
+data/feeds.json
+data/gpu_windows.json
+data/rtf_history.json
+
+# Editors and OS files
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
