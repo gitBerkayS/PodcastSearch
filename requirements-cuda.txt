@@ -1,0 +1,15 @@
+# CUDA sherpa-onnx (CPU+CUDA). Windows/Linux x64, Python 3.11. No macOS wheel.
+# Newest Windows build for this Python is 2.0.1. Install into .venv-cuda, not .venv:
+#   py -3.11 -m venv .venv-cuda
+#   .\.venv-cuda\Scripts\python.exe -m pip install -r requirements-cuda.txt -f https://k2-fsa.github.io/sherpa/onnx/cuda.html
+sherpa-onnx==2.0.1+cuda12.cudnn9
+numpy==2.2.6
+nvidia-cublas-cu12
+nvidia-cuda-runtime-cu12
+nvidia-cudnn-cu12
+nvidia-cuda-nvrtc-cu12
+nvidia-cufft-cu12
+nvidia-curand-cu12
+nvidia-cusolver-cu12
+nvidia-cusparse-cu12
+nvidia-nvjitlink-cu12

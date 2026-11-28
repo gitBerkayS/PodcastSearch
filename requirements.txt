@@ -1,0 +1,4 @@
+# Python 3.11 CPU wheels: Windows x64, macOS arm64, macOS x64.
+# CUDA is a separate env; see requirements-cuda.txt.
+sherpa-onnx==2.0.3
+numpy==2.2.6
