@@ -32,3 +32,6 @@ Thumbs.db
 # Embedding index and Hugging Face model cache
 data/semantic/
 .cache/
+
+# Labeling worksheet: contains transcript excerpts
+eval/pool.md
