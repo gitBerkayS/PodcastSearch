@@ -1,0 +1,3 @@
+# Semantic and hybrid search (on top of requirements.txt).
+sentence-transformers>=5
+torch
