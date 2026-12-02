@@ -116,6 +116,62 @@ python chunk_transcripts.py --episode-id parakeet_en_clip
 
 Expect the text `Ask not what your country can do for you, ask what you can do for your country.` Segment `start_sec` is `0.0` and `end_sec` is about `3.8`. The chunk file contains `parakeet_en_clip:0001` with that text and start time.
 
+## Semantic and hybrid search
+
+Semantic search ranks passages by meaning with the embedding model `Qwen/Qwen3-Embedding-0.6B`. Hybrid search combines the BM25 and semantic rankings with reciprocal rank fusion. Both search the same passages as BM25.
+
+The install steps above already add the packages it needs. `requirements.txt` runs the embedding model on the CPU, or on the GPU on Apple Silicon. `requirements-cuda.txt` adds the CUDA 12.6 build of PyTorch, so it runs on an NVIDIA GPU in `.venv-cuda`.
+
+Build the BM25 index and the embeddings after chunking. The model downloads to `.cache/hf/` on the first run.
+
+```powershell
+python search_podcasts.py --build
+```
+
+Search with all three methods side by side:
+
+```powershell
+python search_podcasts.py "animals that fight like boxers"
+python search_podcasts.py --method hybrid -k 10 "chip export rules"
+python search_podcasts.py
+```
+
+Without a query it reads one query per line. Rebuild after new chunks are added.
+
+Or from Python:
+
+```python
+from podcastsearch.search.semantic import build_semantic_index, search_semantic
+from podcastsearch.search.hybrid import search_hybrid
+
+build_semantic_index()
+search_semantic("your query", limit=10)
+search_hybrid("your query", limit=10)
+```
+
+Outputs:
+
+- `data/semantic/Qwen_Qwen3-Embedding-0.6B.json`
+- `data/semantic/Qwen_Qwen3-Embedding-0.6B.npy`
+
+## Evaluation
+
+`evaluate_search.py` compares BM25, semantic and hybrid search on labeled queries. It reports P@5, P@10, R@10, F1@10 and MAP with binary relevance, and nDCG@10 with graded relevance.
+
+1. Write the queries in `eval/queries.json`: `[{"id": "q01", "query": "...", "relevant": {}}]`.
+2. Collect the top results of every method for labeling. This writes `eval/pool.md`.
+
+   ```powershell
+   python evaluate_search.py pool
+   ```
+
+3. Fill `relevant` with `{"<chunk_id>": grade}`. Grade 2 answers the query, grade 1 is partly relevant. Passages left out count as not relevant.
+4. Score the methods. This writes `eval/results.md`.
+
+   ```powershell
+   python evaluate_search.py
+   ```
+
 ## Configuration
 
 Finished transcripts are skipped. `--regenerate` rewrites them. A failed episode is logged by id and the batch continues. `data/transcripts/<episode_id>.json` is replaced only after that episode succeeds.

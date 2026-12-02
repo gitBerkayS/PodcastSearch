@@ -2,3 +2,6 @@
 # CUDA is a separate env; see requirements-cuda.txt.
 sherpa-onnx==2.0.3
 numpy==2.2.6
+# Semantic search (embedding model). On Apple Silicon it runs on the GPU.
+sentence-transformers==6.3.0
+torch==2.15.0
