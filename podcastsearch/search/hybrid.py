@@ -1,4 +1,4 @@
-"""Hybrid search: reciprocal rank fusion (Cormack et al., 2009) of BM25 and semantic rankings."""
+"""Reciprocal rank fusion of the BM25 and semantic rankings (Cormack et al., 2009)."""
 
 from __future__ import annotations
 
@@ -20,9 +20,9 @@ def search_hybrid(
     bm25_index_path: Path | None = None,
     semantic_index_path: Path | None = None,
 ) -> list[dict]:
-    """Fuse the top ``depth`` results of each method. ``score`` is the RRF score.
+    """Fuse the top ``depth`` hits. ``score`` is the RRF weight.
 
-    Each hit also carries ``bm25_rank`` and ``semantic_rank`` (1-based, or ``None`` if that method missed it).
+    ``bm25_rank`` and ``semantic_rank`` are 1-based, or None when that list missed the passage.
     """
     if isinstance(limit, bool) or not isinstance(limit, int) or limit < 1:
         raise ValueError("limit must be a positive integer")

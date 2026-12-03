@@ -7,7 +7,7 @@ DEFAULT_OVERLAP_SEGMENTS = 1
 
 
 def count_units(text: str) -> int:
-    """Budget units. Whitespace words until this is swapped for the embedding tokenizer."""
+    """Whitespace-separated words. The labeled eval set uses this count."""
     if not text or not text.strip():
         return 0
     return len(text.split())

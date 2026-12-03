@@ -5,7 +5,7 @@ __pycache__/
 *.py[cod]
 *.tmp
 
-# Speech model weights
+# Speech and embedding model weights
 models/
 
 # Downloaded audio

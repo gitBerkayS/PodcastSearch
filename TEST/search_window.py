@@ -1,29 +1,9 @@
-#!/usr/bin/env python3
-"""Window for building a BM25 index and trying keyword search. No playback."""
+"""Shared layout for the BM25, embedding, and hybrid test windows."""
 
 from __future__ import annotations
 
-import sys
 import tkinter as tk
-from pathlib import Path
 from tkinter import ttk
-
-ROOT = Path(__file__).resolve().parent.parent
-if str(ROOT) not in sys.path:
-    sys.path.insert(0, str(ROOT))
-
-from podcastsearch.search.bm25 import (
-    BlankQueryError,
-    ChunkCorpusError,
-    IndexNotFoundError,
-    IndexUnreadableError,
-    build_bm25_index,
-    default_chunks_dir,
-    default_index_path,
-    default_meta_path,
-    load_bm25_index,
-    search_bm25,
-)
 
 
 SEARCH_LIMIT = 10
@@ -47,6 +27,12 @@ def format_timestamp(seconds: float) -> str:
     return f"{sign}{minutes}:{secs:02d}"
 
 
+def _rank_label(name: str, rank: object) -> str:
+    if rank is None:
+        return f"{name} -"
+    return f"{name} #{rank}"
+
+
 def render_hits(hits: list[dict]) -> str:
     """Plain-text listing of ranked passages for the results pane."""
     blocks: list[str] = []
@@ -56,6 +42,11 @@ def render_hits(hits: list[dict]) -> str:
         if podcast_title:
             lines.append(podcast_title)
         lines.append(f"{format_timestamp(hit['start_sec'])}  score {hit['score']:.3f}")
+        if "bm25_rank" in hit or "semantic_rank" in hit:
+            lines.append(
+                f"{_rank_label('BM25', hit.get('bm25_rank'))}, "
+                f"{_rank_label('embedding', hit.get('semantic_rank'))}"
+            )
         lines.append(hit["text"])
         blocks.append("\n".join(lines))
     return "\n\n".join(blocks)
@@ -75,26 +66,27 @@ def indexed_message(episode_count: int, chunk_count: int) -> str:
     return f"Indexed {counts_phrase(episode_count, chunk_count)}."
 
 
-class SearchTestApp(tk.Tk):
-    """Build the saved BM25 index and search it. Playback is omitted."""
+class SearchTestWindow(tk.Tk):
+    """Query box, build button, and results pane. Subclasses run one search method."""
 
-    def __init__(
-        self,
-        chunks_dir: Path | None = None,
-        index_path: Path | None = None,
-        meta_path: Path | None = None,
-    ):
+    def __init__(self, window_title: str):
         super().__init__()
-        self.chunks_dir = default_chunks_dir() if chunks_dir is None else Path(chunks_dir)
-        self.index_path = default_index_path() if index_path is None else Path(index_path)
-        self.meta_path = default_meta_path() if meta_path is None else Path(meta_path)
         self.busy = False
-        self.title("BM25 Search Test")
+        self.title(window_title)
         self.geometry("960x680")
         self.minsize(720, 480)
         self._build_ui()
-        self._show_saved_index_status()
+        self.show_ready_status()
         self.query_entry.focus_set()
+
+    def show_ready_status(self) -> None:
+        raise NotImplementedError
+
+    def on_build(self) -> None:
+        raise NotImplementedError
+
+    def on_search(self) -> None:
+        raise NotImplementedError
 
     def _build_ui(self) -> None:
         self.columnconfigure(0, weight=1)
@@ -157,55 +149,12 @@ class SearchTestApp(tk.Tk):
         self.status.configure(text=message)
         self._set_results(message)
 
-    def _show_saved_index_status(self) -> None:
-        try:
-            index = load_bm25_index(self.index_path)
-        except IndexNotFoundError as exc:
-            self._show_message(str(exc))
-            return
-        except IndexUnreadableError as exc:
-            self._show_message(str(exc))
-            return
-        episodes = len({chunk["episode_id"] for chunk in index["chunks"]})
-        ready = f"Index ready: {counts_phrase(episodes, len(index['chunks']))}."
-        self._show_message(ready)
+    def _with_unchanged(self, message: str, had_index: bool) -> str:
+        if had_index:
+            return message + " The previous index is unchanged."
+        return message
 
-    def on_build(self) -> None:
-        if self.busy:
-            return
-        had_index = self.index_path.is_file()
-        self._set_busy(True)
-        self.status.configure(text="Building index…")
-        self.update_idletasks()
-        try:
-            report = build_bm25_index(self.chunks_dir, self.index_path, self.meta_path)
-        except ChunkCorpusError as exc:
-            message = str(exc)
-            if had_index:
-                message += " The previous index is unchanged."
-            self._show_message(message)
-        except Exception as exc:
-            message = f"Index build failed: {exc}"
-            if had_index:
-                message += " The previous index is unchanged."
-            self._show_message(message)
-        else:
-            self._show_message(indexed_message(report.episode_count, report.chunk_count))
-        finally:
-            self._set_busy(False)
-
-    def on_search(self) -> None:
-        if self.busy:
-            return
-        try:
-            hits = search_bm25(
-                self.query_var.get(),
-                limit=SEARCH_LIMIT,
-                index_path=self.index_path,
-            )
-        except (BlankQueryError, IndexNotFoundError, IndexUnreadableError) as exc:
-            self._show_message(str(exc))
-            return
+    def show_hits(self, hits: list[dict]) -> None:
         if not hits:
             self._show_message(NO_MATCHES_MESSAGE)
             return
@@ -215,11 +164,3 @@ class SearchTestApp(tk.Tk):
             label = _count_word(len(hits), "matching passage", "matching passages")
             self.status.configure(text=f"{label}.")
         self._set_results(render_hits(hits))
-
-
-def main() -> None:
-    SearchTestApp().mainloop()
-
-
-if __name__ == "__main__":
-    main()

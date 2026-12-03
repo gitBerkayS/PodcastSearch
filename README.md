@@ -1,6 +1,6 @@
 # Podcast Search
 
-Downloads podcast episodes, transcribes them on this machine, and searches the text. For someone who already has the audio, or wants to pull it from the built-in RSS feeds, and then look up a phrase.
+Downloads podcast episodes, transcribes them on this machine, and searches the transcripts by keyword (BM25), by meaning (embeddings), or with both rankings merged. For someone who already has the audio, or wants to pull it from the built-in RSS feeds, and then look up a phrase or a description.
 
 Run every command from the project root.
 
@@ -24,6 +24,7 @@ python -m pip install -r requirements.txt
 New-Item -ItemType Directory -Force models | Out-Null
 curl.exe -L --fail -o models\parakeet-v3-int8.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
 tar.exe -xjf models\parakeet-v3-int8.tar.bz2 -C models
+python search_podcasts.py --download-model
 ```
 
 If `Activate.ps1` is blocked, call `.\.venv\Scripts\python.exe` where the commands below say `python`.
@@ -38,9 +39,10 @@ python -m pip install -r requirements.txt
 mkdir -p models
 curl -L --fail -o models/parakeet-v3-int8.tar.bz2 https://github.com/k2-fsa/sherpa-onnx/releases/download/asr-models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8.tar.bz2
 tar -xjf models/parakeet-v3-int8.tar.bz2 -C models
+python search_podcasts.py --download-model
 ```
 
-The archive unpacks to `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/`.
+The speech archive unpacks to `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/`. The embedding command writes `models/Qwen_Qwen3-Embedding-0.6B/` from Hugging Face commit `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3` of `Qwen/Qwen3-Embedding-0.6B`. A later commit on the Hub is not fetched. Copy the `models/` folder to another machine and search does not contact Hugging Face.
 
 NVIDIA GPU runs use a second environment, `.venv-cuda`. The wheel exists for Windows x64 and Linux x64. See `requirements-cuda.txt`.
 
@@ -48,6 +50,8 @@ NVIDIA GPU runs use a second environment, `.venv-cuda`. The wheel exists for Win
 py -3.11 -m venv .venv-cuda
 .\.venv-cuda\Scripts\python.exe -m pip install -r requirements-cuda.txt -f https://k2-fsa.github.io/sherpa/onnx/cuda.html
 ```
+
+`requirements.txt` installs PyTorch for CPU on Windows and for the GPU on Apple Silicon. `requirements-cuda.txt` installs the CUDA 12.6 build so the same embedding weights run on an NVIDIA GPU in `.venv-cuda`. On Windows that CPU wheel is what `.venv` uses; fp16 is only used when CUDA or Apple MPS is available.
 
 ## Quickstart
 
@@ -81,23 +85,49 @@ Cut the transcript into passages:
 python chunk_transcripts.py --episode-id "EPISODE_ID"
 ```
 
-Search from the test window (CPU env, `.venv`):
+Search from a test window (CPU env, `.venv`). Each window's Build button writes a current index from `data/chunks`:
 
 ```powershell
-.\.venv\Scripts\python.exe TEST\search_test_gui.py
+.\.venv\Scripts\python.exe TEST\bm25_test_gui.py
+.\.venv\Scripts\python.exe TEST\embedding_test_gui.py
+.\.venv\Scripts\python.exe TEST\hybrid_test_gui.py
 ```
 
 ```bash
-.venv/bin/python TEST/search_test_gui.py
+.venv/bin/python TEST/bm25_test_gui.py
+.venv/bin/python TEST/embedding_test_gui.py
+.venv/bin/python TEST/hybrid_test_gui.py
 ```
+
+The BM25 window builds the keyword index. The embedding window rebuilds that keyword index, then embeds it. The hybrid window rebuilds both and merges the two rankings. Embedding and hybrid load `models/Qwen_Qwen3-Embedding-0.6B/` and do not download it.
+
+Build both indexes from the command line and print BM25, semantic, and hybrid hits.
+
+```powershell
+python search_podcasts.py --build
+python search_podcasts.py "animals that fight like boxers"
+python search_podcasts.py --method hybrid -k 10 "chip export rules"
+python search_podcasts.py
+```
+
+The last command reads one query per line.
 
 Or from Python:
 
 ```python
-from podcastsearch.search.bm25 import build_bm25_index, search_bm25
+from podcastsearch.search import (
+    build_bm25_index,
+    build_semantic_index,
+    search_bm25,
+    search_hybrid,
+    search_semantic,
+)
 
 build_bm25_index()
+build_semantic_index()
 search_bm25("your query", limit=10)
+search_semantic("your query", limit=10)
+search_hybrid("your query", limit=10)
 ```
 
 Outputs:
@@ -105,6 +135,7 @@ Outputs:
 - `data/transcripts/<episode_id>.json`
 - `data/chunks/<episode_id>.jsonl`
 - `data/bm25/index.json`
+- `data/semantic/Qwen_Qwen3-Embedding-0.6B.json`
 
 Check the model on its bundled clip, `models/sherpa-onnx-nemo-parakeet-tdt-0.6b-v3-int8/test_wavs/en.wav`:
 
@@ -115,62 +146,6 @@ python chunk_transcripts.py --episode-id parakeet_en_clip
 ```
 
 Expect the text `Ask not what your country can do for you, ask what you can do for your country.` Segment `start_sec` is `0.0` and `end_sec` is about `3.8`. The chunk file contains `parakeet_en_clip:0001` with that text and start time.
-
-## Semantic and hybrid search
-
-Semantic search ranks passages by meaning with the embedding model `Qwen/Qwen3-Embedding-0.6B`. Hybrid search combines the BM25 and semantic rankings with reciprocal rank fusion. Both search the same passages as BM25.
-
-The install steps above already add the packages it needs. `requirements.txt` runs the embedding model on the CPU, or on the GPU on Apple Silicon. `requirements-cuda.txt` adds the CUDA 12.6 build of PyTorch, so it runs on an NVIDIA GPU in `.venv-cuda`.
-
-Build the BM25 index and the embeddings after chunking. The model downloads to `.cache/hf/` on the first run.
-
-```powershell
-python search_podcasts.py --build
-```
-
-Search with all three methods side by side:
-
-```powershell
-python search_podcasts.py "animals that fight like boxers"
-python search_podcasts.py --method hybrid -k 10 "chip export rules"
-python search_podcasts.py
-```
-
-Without a query it reads one query per line. Rebuild after new chunks are added.
-
-Or from Python:
-
-```python
-from podcastsearch.search.semantic import build_semantic_index, search_semantic
-from podcastsearch.search.hybrid import search_hybrid
-
-build_semantic_index()
-search_semantic("your query", limit=10)
-search_hybrid("your query", limit=10)
-```
-
-Outputs:
-
-- `data/semantic/Qwen_Qwen3-Embedding-0.6B.json`
-- `data/semantic/Qwen_Qwen3-Embedding-0.6B.npy`
-
-## Evaluation
-
-`evaluate_search.py` compares BM25, semantic and hybrid search on labeled queries. It reports P@5, P@10, R@10, F1@10 and MAP with binary relevance, and nDCG@10 with graded relevance.
-
-1. Write the queries in `eval/queries.json`: `[{"id": "q01", "query": "...", "relevant": {}}]`.
-2. Collect the top results of every method for labeling. This writes `eval/pool.md`.
-
-   ```powershell
-   python evaluate_search.py pool
-   ```
-
-3. Fill `relevant` with `{"<chunk_id>": grade}`. Grade 2 answers the query, grade 1 is partly relevant. Passages left out count as not relevant.
-4. Score the methods. This writes `eval/results.md`.
-
-   ```powershell
-   python evaluate_search.py
-   ```
 
 ## Configuration
 
@@ -198,9 +173,20 @@ Chunk defaults are 120 words and one overlapping segment. Overlap counts toward 
 python chunk_transcripts.py --max-words 120 --overlap-segments 1
 ```
 
-`count_units()` in `podcastsearch/chunk/passages.py` counts whitespace-separated words. Replace it with an embedding model's tokenizer and set the budget to that model's input limit minus its prefix and special tokens.
+Passages are counted in whitespace-separated words. The default budget is 120 words. The embedding model tokenizes at search time. The chunk size stays in words so `chunk_id` values stay aligned with `eval/queries.json`.
 
 A segment longer than the budget with no word timings is printed and left out of the chunk file. Regenerate the transcript, then chunk again.
+
+Semantic search embeds those same passages with the local copy of `Qwen/Qwen3-Embedding-0.6B` at commit `97b0c614be4d77ee51c0cef4e5f07c00f9eb65b3` and ranks them by cosine similarity. Vectors are float16 on CUDA and on Apple MPS, and float32 on CPU. Hybrid search merges the BM25 list and the semantic list with reciprocal rank fusion (`k = 60`, depth 100). Rebuild both indexes after the chunks change. The semantic json names the `.npy` file beside it, so a failed rebuild does not replace a good index. Search reads `models/` and does not contact Hugging Face. Run `python search_podcasts.py --download-model` again to replace the weights with that same commit.
+
+Score the three methods on the labeled queries in `eval/queries.json`. Grade 2 answers the query, grade 1 is partly relevant, and a passage left out counts as not relevant. The labels store `chunk_id`, so they only fit that chunk set. `eval/results.md` is the macOS scorecard for the fp16 transcripts in that collection. The install above transcribes with the INT8 model, which changes the words, so those labels no longer apply. Re-embedding the same chunks on Windows CPU uses float32 and can move the scores. See `eval/README.md`.
+
+```powershell
+python evaluate_search.py pool
+python evaluate_search.py
+```
+
+`pool` writes `eval/pool.md` for labeling. The second command prints P@5, P@10, R@10, F1@10, MAP, and nDCG@10, and writes `eval/results.md`.
 
 ## License
 

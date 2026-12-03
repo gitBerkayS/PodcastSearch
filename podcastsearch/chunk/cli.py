@@ -155,7 +155,7 @@ def parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--max-words",
         type=int,
         default=DEFAULT_MAX_WORDS,
-        help="Maximum words per chunk (default: 120). Count with the embedding tokenizer once one is selected.",
+        help="Maximum whitespace-separated words per chunk (default: 120).",
     )
     parser.add_argument(
         "--overlap-segments",

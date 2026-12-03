@@ -31,9 +31,9 @@ from podcastsearch.search.bm25 import (  # noqa: E402
     search_bm25,
     tokenize,
 )
-from search_test_gui import (  # noqa: E402
+from bm25_test_gui import SearchTestApp  # noqa: E402
+from search_window import (  # noqa: E402
     NO_MATCHES_MESSAGE,
-    SearchTestApp,
     format_timestamp,
     indexed_message,
     render_hits,
@@ -574,7 +574,7 @@ from pathlib import Path
 root = Path.cwd()
 sys.path.insert(0, str(root))
 sys.path.insert(0, str(root / "TEST"))
-from search_test_gui import SearchTestApp
+from bm25_test_gui import SearchTestApp
 
 app = SearchTestApp(
     chunks_dir=Path(os.environ["CHUNKS"]),
