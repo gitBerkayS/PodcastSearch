@@ -1,4 +1,4 @@
-"""BM25 keyword index over saved transcript chunks."""
+"""Keyword, semantic, and hybrid search over saved transcript chunks."""
 
 from podcastsearch.search.bm25 import (
     BlankQueryError,
@@ -14,18 +14,48 @@ from podcastsearch.search.bm25 import (
     search_bm25,
     tokenize,
 )
+from podcastsearch.search.hybrid import search_hybrid
+from podcastsearch.search.semantic import (
+    DEFAULT_MODEL,
+    DEFAULT_REVISION,
+    EmbeddingModelNotFoundError,
+    SemanticBuildReport,
+    SemanticIndexNotFoundError,
+    SemanticIndexUnreadableError,
+    build_semantic_index,
+    default_semantic_dir,
+    download_model,
+    load_semantic_index,
+    model_dir,
+    search_semantic,
+    semantic_index_path,
+)
 
 __all__ = [
     "BlankQueryError",
     "Bm25BuildReport",
     "ChunkCorpusError",
+    "DEFAULT_MODEL",
+    "DEFAULT_REVISION",
+    "EmbeddingModelNotFoundError",
     "IndexNotFoundError",
     "IndexUnreadableError",
+    "SemanticBuildReport",
+    "SemanticIndexNotFoundError",
+    "SemanticIndexUnreadableError",
     "build_bm25_index",
+    "build_semantic_index",
     "default_chunks_dir",
     "default_index_path",
     "default_meta_path",
+    "default_semantic_dir",
+    "download_model",
     "load_bm25_index",
+    "load_semantic_index",
+    "model_dir",
     "search_bm25",
+    "search_hybrid",
+    "search_semantic",
+    "semantic_index_path",
     "tokenize",
 ]
